@@ -5,6 +5,7 @@ export default function GameCanvas() {
   const containerRef=useRef<HTMLDivElement|null>(null);
   const gameRef=useRef<Game|null>(null);
   const [snapshot,setSnapshot]=useState<ScoreSnapshot>(initial);
+  const [menuOpen,setMenuOpen]=useState(true);
   useEffect(()=>{
     if(!containerRef.current)return;
     const game=new Game(containerRef.current,setSnapshot); gameRef.current=game;
@@ -14,7 +15,7 @@ export default function GameCanvas() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark">🏓</span><div><strong>RALLY LAB</strong><small>AUTONOMOUS TABLE TENNIS</small></div></div>
       <div className="live-pill"><i/> SELF-PLAY ACTIVE</div>
-      <div className="top-actions"><button className="control-btn" onClick={()=>gameRef.current?.togglePause()}>{snapshot.paused?"RESUME":"PAUSE"}</button><button className="mute-btn" onClick={()=>gameRef.current?.toggleMute()}>{snapshot.muted?"SOUND OFF":"SOUND ON"}</button></div>
+      <div className="top-actions"><button className="control-btn" onClick={()=>{gameRef.current?.togglePause();setMenuOpen(true)}}>MENU</button><button className="mute-btn" onClick={()=>gameRef.current?.toggleMute()}>{snapshot.muted?"SOUND OFF":"SOUND ON"}</button></div>
     </header>
     <section className="scoreboard">
       <div className="agent pro"><span className="agent-dot"/><span className="agent-name">COMPUTER PRO</span><b>{snapshot.player}</b><small>Predictive expert</small></div>
@@ -30,6 +31,7 @@ export default function GameCanvas() {
       <div className="stats-row"><div><small>MATCHES PLAYED</small><b>{snapshot.matchesPlayed.toLocaleString()}</b></div><div><small>POINTS PLAYED</small><b>{snapshot.pointsPlayed.toLocaleString()}</b></div><div><small>TRAINING UPDATES</small><b>{snapshot.trainingGames.toLocaleString()}</b></div></div><div className="stats-row secondary-stats"><div><small>PRO HITS</small><b>{snapshot.playerHits.toLocaleString()}</b></div><div><small>AI HITS</small><b>{snapshot.aiHits.toLocaleString()}</b></div><div><small>AI WIN POINTS</small><b>{snapshot.learnerWins.toLocaleString()}</b></div><div><small>EXPLORATION</small><b>{Math.round(snapshot.epsilon*100)}%</b></div></div>
       <div className="manage-actions"><button className="reset-brain" onClick={()=>gameRef.current?.restart()}>NEW MATCH</button><button className="reset-brain danger" onClick={()=>{if(window.confirm("Reset all learning data and session counters?"))gameRef.current?.resetBrain()}}>RESET BRAIN & STATS</button></div>
     </section>
+    {menuOpen&&<div className="main-menu"><div className="menu-card"><div className="menu-eyebrow">RALLY LAB / AUTONOMOUS TABLE TENNIS</div><div className="menu-logo">🏓</div><h1>RALLY <span>LAB</span></h1><p className="menu-subtitle">SELF-PLAY TRAINING ARENA</p><div className="menu-divider"/><div className="menu-summary"><div><small>COMPLETED MATCHES</small><b>{snapshot.matchesPlayed.toLocaleString()}</b></div><div><small>TRAINING UPDATES</small><b>{snapshot.trainingGames.toLocaleString()}</b></div><div><small>LEARNING AI WINS</small><b>{snapshot.learnerWins.toLocaleString()}</b></div></div><div className="menu-speed-title"><span>SIMULATION SPEED</span><b>{snapshot.speed}×</b></div><div className="speed-presets menu-presets">{[1,2,5,10,20,30].map(v=><button key={v} className={snapshot.speed===v?"selected":""} onClick={()=>gameRef.current?.setSpeed(v)}>{v}×</button>)}</div><button className="start-button" onClick={()=>{gameRef.current?.start();setMenuOpen(false)}}>{snapshot.state==="playing"||snapshot.state==="serving"?"RESUME SESSION":"START SELF-PLAY"}</button><button className="menu-reset" onClick={()=>{if(window.confirm("Reset the Learning AI brain and all counters?"))gameRef.current?.resetBrain()}}>RESET BRAIN & ALL STATS</button><div className="menu-footnote">COMPUTER PRO VS LEARNING AI · FIRST TO 11</div></div></div>}
     <footer className="footer-note">COMPUTER PRO = TRAJECTORY PREDICTION <span>•</span> LEARNING AI = Q-LEARNING</footer>
   </div></div></main>;
 }
