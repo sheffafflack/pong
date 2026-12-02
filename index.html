@@ -93,7 +93,7 @@ function updateBall(dt){
    else if(landed===lastHitter){point(lastHitter<0?1:0);return}
    bounceSide=landed;tone(190,.035,.035)
  }
- if(previousX*ball.position.x<=0&&previousX!==ball.position.x&&Math.abs(ball.position.x)<.12&&ball.position.y-ballR<1.335){point(lastHitter<0?1:0);return}
+ if(previousX*ball.position.x<=0&&previousX!==ball.position.x&&Math.abs(ball.position.x)<.12&&ball.position.y-ballR<1.335){if(servePhase<2){resetBall();$('#status').textContent='LET — REPLAY SERVE'}else{point(lastHitter<0?1:0)}return}
  for(let i=0;i<2;i++){const side=i===0?-1:1,paddle=paddles[i],toward=side*ballVel.x>0,eligible=servePhase===2&&bounceSide===side;
    if(toward&&eligible&&Math.abs(ball.position.x-side*paddleX)<.30&&Math.abs(ball.position.z-paddle.position.z)<.62&&ball.position.y>1.12&&ball.position.y<2.75){ball.position.x=side*(paddleX-.31);const shot=chooseShot(side);ballVel.x=-side*shot.pace;ballVel.z=shot.vz;ballVel.y=shot.lift;ballSpin=shot.spin;ballSideSpin=shot.sideSpin;lastHitter=side;bounceSide=0;
      if(side<0){aiMemory.proShotZones.push(shot.targetZ);aiMemory.proShotTypes.push(shot.type);if(aiMemory.proShotZones.length>14)aiMemory.proShotZones.shift();if(aiMemory.proShotTypes.length>14)aiMemory.proShotTypes.shift()}else{aiMemory.proReturnZones.push(paddles[0].position.z);if(aiMemory.proReturnZones.length>14)aiMemory.proReturnZones.shift()}
