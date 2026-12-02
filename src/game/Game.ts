@@ -32,7 +32,7 @@ const PADDLE_RESTITUTION = 0.97;
 const WIN_SCORE = 11;
 const PRO_BASE_SPEED = 34;
 const LEARNER_BASE_SPEED = 29;
-const BRAIN_KEY = "pong-punishment-qbrain-v2";
+const BRAIN_KEY = "pong-punishment-qbrain-v3";
 const FIXED_DT = 1 / 120;
 const AIM_LANES = [-6, -3, 0, 3, 6];
 
@@ -83,7 +83,8 @@ export class Game {
   private simulationSpeed = 30;
   private accumulator = 0;
   private qTable: number[][] = Array.from({ length: 6 }, () => Array(5).fill(0));
-  private epsilon = 0.28;
+  private movementQ: number[][] = Array.from({ length: 15 }, () => Array(9).fill(0));
+  private epsilon = 1.0;
   private trainingGames = 0;
   private learnerWins = 0;
   private matchesPlayed = 0;
@@ -97,6 +98,10 @@ export class Game {
   private paused = false;
   private pendingState = -1;
   private pendingAction = -1;
+  private movementState = -1;
+  private movementAction = -1;
+  private movementDistance = 0;
+  private movementDecisionTimer = 0;
   private servicePoints = 0;
 
   private state: GameState = "idle";
@@ -220,10 +225,12 @@ export class Game {
 
   resetBrain = () => {
     this.qTable = Array.from({ length: 6 }, () => Array(5).fill(0));
+    this.movementQ = Array.from({ length: 15 }, () => Array(9).fill(0));
     this.matchesPlayed = 0; this.pointsPlayed = 0; this.playerHits = 0; this.aiHits = 0;
     this.learnerRewards = 0; this.learnerPunishments = 0; this.lastReward = 0;
     this.epsilon = 0.28; this.trainingGames = 0; this.learnerWins = 0;
     this.pendingState = -1; this.pendingAction = -1;
+    this.movementState = -1; this.movementAction = -1; this.movementDecisionTimer = 0;
     try { localStorage.removeItem(BRAIN_KEY); } catch { /* unavailable */ }
     this.notify();
   };
@@ -233,16 +240,17 @@ export class Game {
       // Deliberately discard the previous learner policy: this release starts a fresh punishment-based brain.
       localStorage.removeItem("pong-selfplay-qbrain-v1");
       const raw = localStorage.getItem(BRAIN_KEY); if (!raw) return;
-      const saved = JSON.parse(raw) as { q?: number[][]; epsilon?: number; games?: number; wins?: number; rewards?: number; punishments?: number };
+      const saved = JSON.parse(raw) as { q?: number[][]; movementQ?: number[][]; epsilon?: number; games?: number; wins?: number; rewards?: number; punishments?: number };
       if (Array.isArray(saved.q) && saved.q.length === 6 && saved.q.every(row => Array.isArray(row) && row.length === 5)) this.qTable = saved.q.map(row => row.map(v => Number.isFinite(v) ? v : 0));
-      if (Number.isFinite(saved.epsilon)) this.epsilon = THREE.MathUtils.clamp(saved.epsilon!, 0.03, 0.4);
+      if (Array.isArray(saved.movementQ) && saved.movementQ.length === 15 && saved.movementQ.every(row => Array.isArray(row) && row.length === 9)) this.movementQ = saved.movementQ.map(row => row.map(v => Number.isFinite(v) ? v : 0));
+      if (Number.isFinite(saved.epsilon)) this.epsilon = THREE.MathUtils.clamp(saved.epsilon!, 0.08, 1.0);
       this.trainingGames = Number(saved.games) || 0; this.learnerWins = Number(saved.wins) || 0;
       this.learnerRewards = Number(saved.rewards) || 0; this.learnerPunishments = Number(saved.punishments) || 0;
     } catch { /* clean brain */ }
   }
 
   private saveBrain() {
-    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, epsilon: this.epsilon, games: this.trainingGames, wins: this.learnerWins, rewards: this.learnerRewards, punishments: this.learnerPunishments })); } catch { /* unavailable */ }
+    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, movementQ: this.movementQ, epsilon: this.epsilon, this.trainingGames, wins: this.learnerWins, rewards: this.learnerRewards, punishments: this.learnerPunishments })); } catch { /* unavailable */ }
   }
 
   // --- Build helpers ---
@@ -684,7 +692,8 @@ export class Game {
       this.playerHits++;
       // A successful return by the expert is negative feedback for the learner's previous shot.
       this.applyLearnerFeedback(-0.25, true);
-    } else this.aiHits++;
+      this.finishLearnerMovement(-1.5);
+    } else { this.aiHits++; this.finishLearnerMovement(2.0); }
     this.ballPos.z = paddle.z + (side === "player" ? -BALL_R : BALL_R);
     const baseReturn = side === "player" ? -1 : 1;
     const fwdSpeed = Math.max(Math.abs(this.ballVel.z) * PADDLE_RESTITUTION, 22);
@@ -750,7 +759,75 @@ export class Game {
 
   private updateControllers(dt: number) {
     this.moveAgent(this.playerPos, "player", dt, PRO_BASE_SPEED);
-    this.moveAgent(this.aiPos, "ai", dt, LEARNER_BASE_SPEED);
+    this.updateLearnerController(dt);
+  }
+
+
+  // Blank movement policy: learner observes the predicted intercept, but its Q-table
+  // alone chooses paddle movement. At epsilon=1 every initial movement is random.
+  private updateLearnerController(dt: number) {
+    if (this.state !== "playing") return;
+    const target = this.predictIntercept("ai");
+    if (!target) return;
+    this.movementDecisionTimer -= dt;
+    if (this.movementDecisionTimer <= 0) {
+      const dx = target.x - this.aiPos.x;
+      const dy = target.y - this.aiPos.y;
+      const nextState = this.encodeMovementState(dx, dy);
+      const distance = Math.hypot(dx, dy);
+      if (this.movementState >= 0 && this.movementAction >= 0) {
+        const reward = THREE.MathUtils.clamp((this.movementDistance - distance) * 0.08, -0.15, 0.15);
+        this.updateMovementQ(reward, nextState, false);
+      }
+      this.movementAction = this.chooseMovementAction(nextState);
+      this.movementState = nextState;
+      this.movementDistance = distance;
+      this.movementDecisionTimer = 0.10;
+    }
+    const moves = [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]];
+    const move = moves[this.movementAction < 0 ? 4 : this.movementAction];
+    const step = LEARNER_BASE_SPEED * dt;
+    this.aiPos.x += move[0] * step;
+    this.aiPos.y += move[1] * step;
+    this.aiPos.x = THREE.MathUtils.clamp(this.aiPos.x, -TABLE_W / 2 - 1, TABLE_W / 2 + 1);
+    this.aiPos.y = THREE.MathUtils.clamp(this.aiPos.y, TABLE_TOP_Y + 0.4, TABLE_TOP_Y + 7.5);
+  }
+
+  private encodeMovementState(dx: number, dy: number): number {
+    const x = dx < -2.5 ? 0 : dx < -0.8 ? 1 : dx > 2.5 ? 4 : dx > 0.8 ? 3 : 2;
+    const y = dy < -1.5 ? 0 : dy > 1.5 ? 2 : 1;
+    return y * 5 + x;
+  }
+
+  private chooseMovementAction(state: number): number {
+    if (Math.random() < this.epsilon) return Math.floor(Math.random() * 9);
+    const row = this.movementQ[state];
+    const best = Math.max(...row);
+    const choices = row.map((v, i) => ({ v, i })).filter(x => x.v === best);
+    return choices[Math.floor(Math.random() * choices.length)].i;
+  }
+
+  private updateMovementQ(reward: number, nextState: number, terminal: boolean) {
+    if (this.movementState < 0 || this.movementAction < 0) return;
+    const row = this.movementQ[this.movementState];
+    const future = terminal ? 0 : Math.max(...this.movementQ[nextState]);
+    const old = row[this.movementAction];
+    row[this.movementAction] = old + 0.12 * (reward + 0.88 * future - old);
+    this.lastReward = reward;
+    if (reward > 0) this.learnerRewards++;
+    else if (reward < 0) this.learnerPunishments++;
+    this.trainingGames++;
+    this.epsilon = Math.max(0.08, this.epsilon * 0.99995);
+    this.saveBrain();
+    if (terminal) {
+      this.movementState = -1;
+      this.movementAction = -1;
+      this.movementDecisionTimer = 0;
+    }
+  }
+
+  private finishLearnerMovement(reward: number) {
+    if (this.movementState >= 0 && this.movementAction >= 0) this.updateMovementQ(reward, 0, true);
   }
 
   private learnerStateAtContact(): number {
@@ -807,7 +884,7 @@ export class Game {
       learnerRewards: this.learnerRewards,
       learnerPunishments: this.learnerPunishments,
       lastReward: this.lastReward,
-      averageQ: this.qTable.flat().reduce((sum, value) => sum + value, 0) / 30,
+      averageQ: [...this.qTable.flat(), ...this.movementQ.flat()].reduce((sum, value) => sum + value, 0) / 165,
       paused: this.paused,
     });
   }
