@@ -410,7 +410,7 @@ export class Game {
       this.message = faultReason ?? "LEARNING AI SERVES";
     }
     this.ballVel.set(0, 0, 0); this.prevBallPos.copy(this.ballPos);
-    window.setTimeout(() => { if (this.state === "serving" && this.servingSide === side) this.serve(); }, 650);
+    window.setTimeout(() => { if (this.state === "serving" && this.servingSide === side) this.serve(); }, Math.max(20, 650 / this.simulationSpeed));
   }
 
   private serve() {
