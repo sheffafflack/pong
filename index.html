@@ -65,7 +65,9 @@ function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidd
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
 function onKey(e){if(e.code==='Escape'&&playing)togglePause()}
 function reflectZ(z){while(z>2.1||z< -2.1){if(z>2.1)z=4.2-z;else z=-4.2-z}return z}
-function predictIntercept(side){const vx=ballVel.x;if(side*vx<=0)return paddles[side<0?0:1].position.z;const t=Math.max(0,(side*paddleX-ball.position.x)/vx);return reflectZ(ball.position.z+ballVel.z*t)}
+const paddleContactOffset=.12,paddleFaceRadius=.42;
+function paddleContactPlane(side){return side*(paddleX+paddleContactOffset)}
+function predictIntercept(side){const vx=ballVel.x;if(side*vx<=0)return paddles[side<0?0:1].position.z;const t=Math.max(0,(paddleContactPlane(side)-ball.position.x)/vx);return reflectZ(ball.position.z+ballVel.z*t)}
 function computerProMove(dt){const target=predictIntercept(-1),ready=ballVel.x<0?target:ball.position.z*.25;paddles[0].position.z=THREE.MathUtils.damp(paddles[0].position.z,THREE.MathUtils.clamp(ready,-2.05,2.05),18,dt)}
 function learningAiMove(dt){const target=predictIntercept(1);paddles[1].position.z=THREE.MathUtils.damp(paddles[1].position.z,THREE.MathUtils.clamp(target,-2.05,2.05),13.5,dt)}
 function chooseShot(side){
@@ -121,14 +123,25 @@ function updateBall(dt){
  if(old.x*ball.position.x<=0&&old.x!==ball.position.x&&Math.abs(ball.position.x)<.16&&ball.position.y-ballR<NET_TOP){
    if(servePhase<2){resetBall();$('#status').textContent='LET — REPLAY SERVE'}else point(lastHitter<0?1:0);return
  }
- // Swept paddle contact prevents the ball skipping past a racket at training speed.
+ // Swept 3D racket collision: evaluate the ball at the exact instant it reaches
+ // the racket's front contact plane, not at the end of the physics step.
  for(let i=0;i<2;i++){
    const side=i===0?-1:1,paddle=paddles[i],toward=side*ballVel.x>0,eligible=servePhase===2&&bounceSide===side;
-   const plane=side*paddleX,crossed=(old.x-plane)*(ball.position.x-plane)<=0;
-   if(toward&&eligible&&crossed&&Math.abs(ball.position.z-paddle.position.z)<.78&&Math.abs(ball.position.y-1.55)<.62){
-     ball.position.x=plane;const shot=chooseShot(side);ballVel.x=-side*shot.pace;ballVel.z=shot.vz;ballVel.y=shot.lift;ballSpin=shot.spin;ballSideSpin=shot.sideSpin;lastHitter=side;bounceSide=0;
-     if(side<0){aiMemory.proShotZones.push(shot.targetZ);aiMemory.proShotTypes.push(shot.type);if(aiMemory.proShotZones.length>30)aiMemory.proShotZones.shift();if(aiMemory.proShotTypes.length>30)aiMemory.proShotTypes.shift()}
-     rounds++;tone(420,.045);burst(ball.position.clone(),side<0?0x5ee7f5:0xff9d62);$('#status').textContent=(side<0?'PRO · ':'LEARNING AI · ')+shot.type;
+   const plane=paddleContactPlane(side),dx=ball.position.x-old.x;
+   const t=dx!==0?(plane-old.x)/dx:-1;
+   if(t>=0&&t<=1&&toward&&eligible){
+     const impactY=old.y+(ball.position.y-old.y)*t;
+     const impactZ=old.z+(ball.position.z-old.z)*t;
+     const dz=impactZ-paddle.position.z,dy=impactY-1.55;
+     // Circular paddle face plus the ball radius.
+     if(dy*dy+dz*dz<=(paddleFaceRadius+ballR)*(paddleFaceRadius+ballR)){
+       ball.position.set(plane,impactY,impactZ);
+       const shot=chooseShot(side);
+       ballVel.x=-side*shot.pace;ballVel.z=shot.vz;ballVel.y=shot.lift;
+       ballSpin=shot.spin;ballSideSpin=shot.sideSpin;lastHitter=side;bounceSide=0;
+       if(side<0){aiMemory.proShotZones.push(shot.targetZ);aiMemory.proShotTypes.push(shot.type);if(aiMemory.proShotZones.length>30)aiMemory.proShotZones.shift();if(aiMemory.proShotTypes.length>30)aiMemory.proShotTypes.shift()}
+       rounds++;tone(420,.045);burst(ball.position.clone(),side<0?0x5ee7f5:0xff9d62);$('#status').textContent=(side<0?'PRO · ':'LEARNING AI · ')+shot.type;
+     }
    }
  }
  if(ball.position.x<-5.8){point(1);return}if(ball.position.x>5.8){point(0);return}
