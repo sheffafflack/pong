@@ -126,8 +126,8 @@ export class Game {
       0.1,
       200
     );
-    this.camera.position.set(0, 14, 23);
-    this.camera.lookAt(0, TABLE_TOP_Y, -2);
+    this.camera.position.set(0, 23, 42);
+    this.camera.lookAt(0, TABLE_TOP_Y, -1);
 
     this.buildLights();
     this.buildFloor();
