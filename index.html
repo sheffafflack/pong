@@ -12,7 +12,7 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $=s=>document.querySelector(s),mount=$('#game');
-let scene,camera,renderer,clock,ball,ballVel=new THREE.Vector3(),tableTop=1.08,playing=false,paused=false,targetScore=7,gameSpeed=1,score=[0,0],serveWait=0,serveSide=-1,servePhase=0,bounceSide=0,lastHitter=-1,soundOn=true,audioCtx=null,paddles=[],players=[],keys={},mouseZ=0,shake=0,particles=[],rounds=0,aiMemory={proShotZones:[],proReturnZones:[]};
+let scene,camera,renderer,clock,ball,ballVel=new THREE.Vector3(),ballSpin=0,ballSideSpin=0,tableTop=1.08,playing=false,paused=false,targetScore=7,gameSpeed=1,score=[0,0],serveWait=0,serveSide=-1,servePhase=0,bounceSide=0,lastHitter=-1,soundOn=true,audioCtx=null,paddles=[],players=[],keys={},mouseZ=0,shake=0,particles=[],rounds=0,aiMemory={proShotZones:[],proReturnZones:[],proShotTypes:[]};
 const paddleX=5.28,ballR=.115;
 function mat(color,rough=.55,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function box(parent,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -56,8 +56,8 @@ function makePlayer(side){
  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.55,4,8),skin);arm.position.set(0,1.72,side<0?-.42:.42);arm.rotation.x=side*.25;root.add(arm);return{root,arm,legs,side};
 }
 function createBall(){ball=new THREE.Mesh(new THREE.SphereGeometry(ballR,24,18),new THREE.MeshStandardMaterial({color:0xf5f7df,roughness:.28,emissive:0x34351d,emissiveIntensity:.22}));ball.castShadow=true;scene.add(ball)}
-function resetBall(){serveSide=(score[0]>=targetScore-1&&score[1]>=targetScore-1)?((score[0]+score[1])%2===0?-1:1):((Math.floor((score[0]+score[1])/2)%2===0)?-1:1);servePhase=0;bounceSide=0;lastHitter=serveSide;ball.position.set(serveSide*4.72,1.62,0);ballVel.set(0,0,0);serveWait=1.15;$('#status').textContent=serveSide<0?'COMPUTER PRO SERVES':'LEARNING AI SERVES'}
-function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*4.2,4.0,(Math.random()-.5)*.7);lastHitter=serveSide;servePhase=0;bounceSide=0;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
+function resetBall(){serveSide=(score[0]>=targetScore-1&&score[1]>=targetScore-1)?((score[0]+score[1])%2===0?-1:1):((Math.floor((score[0]+score[1])/2)%2===0)?-1:1);servePhase=0;bounceSide=0;lastHitter=serveSide;ball.position.set(serveSide*4.72,1.62,0);ballVel.set(0,0,0);ballSpin=0;ballSideSpin=0;serveWait=1.15;$('#status').textContent=serveSide<0?'COMPUTER PRO SERVES':'LEARNING AI SERVES'}
+function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*4.2,4.0,(Math.random()-.5)*.7);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
 function startMatch(){score=[0,0];rounds=0;aiMemory={proShotZones:[],proReturnZones:[]};updateScore();playing=true;paused=false;$('#menu').classList.add('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden');resetBall();toast('AUTONOMOUS MATCH START')}
 function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden')}
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
@@ -66,10 +66,25 @@ function reflectZ(z){while(z>2.1||z< -2.1){if(z>2.1)z=4.2-z;else z=-4.2-z}return
 function predictIntercept(side){const vx=ballVel.x;if(side*vx<=0)return paddles[side<0?0:1].position.z;const t=Math.max(0,(side*paddleX-ball.position.x)/vx);return reflectZ(ball.position.z+ballVel.z*t)}
 function computerProMove(dt){const target=predictIntercept(-1),ready=ballVel.x<0?target:ball.position.z*.25;paddles[0].position.z=THREE.MathUtils.damp(paddles[0].position.z,THREE.MathUtils.clamp(ready,-2.05,2.05),10.5,dt)}
 function learningAiMove(dt){let target=predictIntercept(1);const zones=aiMemory.proShotZones;if(ballVel.x>0&&zones.length>=3){const avg=zones.reduce((a,b)=>a+b,0)/zones.length;target=target*.88+reflectZ(avg)*.12}paddles[1].position.z=THREE.MathUtils.damp(paddles[1].position.z,THREE.MathUtils.clamp(target,-2.05,2.05),zones.length>7?11.8:9.2,dt)}
-function chooseShot(side){const pace=side<0?9.0:8.7;let targetZ;if(side<0){const options=[-1.72,1.72,-.95,.95];targetZ=options[(rounds+Math.floor(Math.random()*2))%options.length];if(Math.abs(ball.position.z)>1.2)targetZ=-Math.sign(ball.position.z)*1.65}else{const seen=aiMemory.proReturnZones,tendency=seen.length?seen.reduce((a,b)=>a+b,0)/seen.length:0;targetZ=THREE.MathUtils.clamp(-tendency*1.35+(Math.random()-.5)*.45,-1.85,1.85);if(seen.length>=4&&Math.abs(tendency)>.35)targetZ=-Math.sign(tendency)*1.8}return{pace,vz:THREE.MathUtils.clamp((targetZ-ball.position.z)/1.05,-5.8,5.8),lift:side<0?(rounds%4===0?4.25:3.85):(rounds%3===0?4.15:3.75),targetZ}}
+function chooseShot(side){
+ let type,pace,lift,spin,sideSpin=0,targetZ;
+ if(side<0){
+   if(ball.position.y>1.82){type='SMASH';pace=12.4;lift=3.0;spin=-1.8}
+   else {const n=rounds%5;const shots=[['TOPSPIN DRIVE',9.8,4.0,-3.1],['SLICE',7.7,4.5,1.2],['FLAT DRIVE',11.0,3.3,0],['LOB',6.8,5.2,-.8],['ANGLE DRIVE',9.1,3.8,-1.5]];[type,pace,lift,spin]=shots[n]}
+   const corners=[-1.72,1.72,-.95,.95];targetZ=corners[(rounds+Math.floor(Math.random()*2))%corners.length];if(Math.abs(ball.position.z)>1.2)targetZ=-Math.sign(ball.position.z)*1.65;
+ }else{
+   const seen=aiMemory.proReturnZones,tendency=seen.length?seen.reduce((a,b)=>a+b,0)/seen.length:0;
+   const observed=aiMemory.proShotTypes;const topCount=observed.filter(x=>x==='TOPSPIN DRIVE'||x==='ANGLE DRIVE').length;
+   if(seen.length>=4&&Math.abs(tendency)>.35){type='PUNISHING ANGLE';pace=10.4;lift=3.7;spin=-2.2;targetZ=-Math.sign(tendency)*1.85}
+   else if(topCount>=3){type='COUNTER BLOCK';pace=9.4;lift=4.2;spin=1.0;targetZ=THREE.MathUtils.clamp(-tendency*1.3,-1.8,1.8)}
+   else {type=rounds%2?'COUNTER TOPSPIN':'SHORT SLICE';pace=rounds%2?10.1:7.8;lift=rounds%2?3.9:4.6;spin=rounds%2?-2.8:1.6;targetZ=THREE.MathUtils.clamp(-tendency*1.4+(Math.random()-.5)*.3,-1.85,1.85)}
+ }
+ const flight=10.56/pace;sideSpin=THREE.MathUtils.clamp((targetZ-ball.position.z)*.18,-.8,.8);
+ return{type,pace,vz:THREE.MathUtils.clamp((targetZ-ball.position.z)/flight,-5.8,5.8),lift,spin,sideSpin,targetZ}
+}
 function updateBall(dt){
  if(serveWait>0){serveWait-=dt;if(serveWait<=0)launchServe();return}
- const previousX=ball.position.x;ballVel.y-=9.81*dt;ball.position.addScaledVector(ballVel,dt);
+ const previousX=ball.position.x;ballVel.y+=ballSpin*dt;ballVel.z+=ballSideSpin*dt;ballSpin*=Math.exp(-1.25*dt);ballSideSpin*=Math.exp(-1.8*dt);ballVel.y-=9.81*dt;ball.position.addScaledVector(ballVel,dt);
  if(Math.abs(ball.position.z)>2.66){ball.position.z=Math.sign(ball.position.z)*2.66;ballVel.z*=-.88}
  if(ball.position.y-ballR<=tableTop&&ballVel.y<0&&Math.abs(ball.position.x)<5.58){ball.position.y=tableTop+ballR;ballVel.y=-ballVel.y*.95;ballVel.x*=.995;ballVel.z*=.985;const landed=ball.position.x<0?-1:1;
    if(servePhase===0){if(landed!==serveSide){point(serveSide<0?1:0);return}servePhase=1}
@@ -80,9 +95,9 @@ function updateBall(dt){
  }
  if(previousX*ball.position.x<=0&&previousX!==ball.position.x&&Math.abs(ball.position.x)<.12&&ball.position.y-ballR<1.335){point(lastHitter<0?1:0);return}
  for(let i=0;i<2;i++){const side=i===0?-1:1,paddle=paddles[i],toward=side*ballVel.x>0,eligible=servePhase===2&&bounceSide===side;
-   if(toward&&eligible&&Math.abs(ball.position.x-side*paddleX)<.30&&Math.abs(ball.position.z-paddle.position.z)<.62&&ball.position.y>1.12&&ball.position.y<2.75){ball.position.x=side*(paddleX-.31);const shot=chooseShot(side);ballVel.x=-side*shot.pace;ballVel.z=shot.vz;ballVel.y=shot.lift;lastHitter=side;bounceSide=0;
-     if(side<0){aiMemory.proShotZones.push(shot.targetZ);if(aiMemory.proShotZones.length>14)aiMemory.proShotZones.shift()}else{aiMemory.proReturnZones.push(paddles[0].position.z);if(aiMemory.proReturnZones.length>14)aiMemory.proReturnZones.shift()}
-     rounds++;tone(420,.06);burst(ball.position.clone(),side<0?0x5ee7f5:0xff9d62);$('#status').textContent=side<0?'COMPUTER PRO ATTACK':'LEARNING AI ADAPTING'
+   if(toward&&eligible&&Math.abs(ball.position.x-side*paddleX)<.30&&Math.abs(ball.position.z-paddle.position.z)<.62&&ball.position.y>1.12&&ball.position.y<2.75){ball.position.x=side*(paddleX-.31);const shot=chooseShot(side);ballVel.x=-side*shot.pace;ballVel.z=shot.vz;ballVel.y=shot.lift;ballSpin=shot.spin;ballSideSpin=shot.sideSpin;lastHitter=side;bounceSide=0;
+     if(side<0){aiMemory.proShotZones.push(shot.targetZ);aiMemory.proShotTypes.push(shot.type);if(aiMemory.proShotZones.length>14)aiMemory.proShotZones.shift();if(aiMemory.proShotTypes.length>14)aiMemory.proShotTypes.shift()}else{aiMemory.proReturnZones.push(paddles[0].position.z);if(aiMemory.proReturnZones.length>14)aiMemory.proReturnZones.shift()}
+     rounds++;tone(420,.06);burst(ball.position.clone(),side<0?0x5ee7f5:0xff9d62);$('#status').textContent=(side<0?'PRO · ':'LEARNING AI · ')+shot.type
    }
  }
  if(ball.position.x<-5.95){point(1);return}if(ball.position.x>5.95){point(0);return}if(ball.position.y<.35){point(lastHitter<0?1:0);return}if(Math.random()<.12)burst(ball.position.clone(),0xc8f4ff,true);
