@@ -57,7 +57,11 @@ function makePlayer(side){
  const legs=[];for(const z of [-.19,.19]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.58,4,8),dark);leg.position.set(0,.66,z);root.add(leg);legs.push(leg);box(root,.22,.13,.36,shoe,0,.18,z+.08)}
  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.55,4,8),skin);arm.position.set(0,1.72,side<0?-.42:.42);arm.rotation.x=side*.25;root.add(arm);return{root,arm,legs,side};
 }
-function createBall(){ball=new THREE.Mesh(new THREE.SphereGeometry(ballR,24,18),new THREE.MeshStandardMaterial({color:0xf5f7df,roughness:.28,emissive:0x34351d,emissiveIntensity:.22}));ball.castShadow=true;scene.add(ball)}
+function createBall(){const ballMaterial=new THREE.MeshStandardMaterial({color:0xf5f7df,roughness:.28,emissive:0x34351d,emissiveIntensity:.22});
+ // Keep the fast, small ball visible when the far-side racket overlaps it in the camera view.
+ // This is a render-only adjustment; physics and true contact coordinates stay unchanged.
+ ballMaterial.depthTest=false;ballMaterial.depthWrite=false;
+ ball=new THREE.Mesh(new THREE.SphereGeometry(ballR,24,18),ballMaterial);ball.renderOrder=20;ball.castShadow=true;scene.add(ball)}
 function resetBall(){serveSide=(score[0]>=targetScore-1&&score[1]>=targetScore-1)?((score[0]+score[1])%2===0?-1:1):((Math.floor((score[0]+score[1])/2)%2===0)?-1:1);servePhase=0;bounceSide=0;lastHitter=serveSide;ball.position.set(serveSide*4.72,1.62,0);ballVel.set(0,0,0);ballSpin=0;ballSideSpin=0;serveWait=.55;$('#status').textContent=serveSide<0?'COMPUTER PRO SERVES':'LEARNING AI SERVES'}
 function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*3.8,5.2,(Math.random()-.5)*.35);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
 function startMatch(){score=[0,0];rounds=0;aiMemory.proShotZones=[];aiMemory.proReturnZones=[];aiMemory.proShotTypes=[];aiMemory.pendingAction=-1;updateScore();playing=true;paused=false;$('#menu').classList.add('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden');resetBall();toast('AUTONOMOUS MATCH START')}
