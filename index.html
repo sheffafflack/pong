@@ -61,7 +61,7 @@ function createBall(){const ballMaterial=new THREE.MeshStandardMaterial({color:0
  // Use normal depth testing so the ball is rendered at its true 3D position.
  ball=new THREE.Mesh(new THREE.SphereGeometry(ballR,24,18),ballMaterial);ball.castShadow=true;scene.add(ball)}
 function resetBall(){serveSide=(score[0]>=targetScore-1&&score[1]>=targetScore-1)?((score[0]+score[1])%2===0?-1:1):((Math.floor((score[0]+score[1])/2)%2===0)?-1:1);servePhase=0;bounceSide=0;lastHitter=serveSide;ball.position.set(serveSide*3.65,1.62,0);ballVel.set(0,0,0);ballSpin=0;ballSideSpin=0;serveWait=.55;$('#status').textContent=serveSide<0?'COMPUTER PRO SERVES':'LEARNING AI SERVES'}
-function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*2.5,5.2,(Math.random()-.5)*.35);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
+function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*3.6,4.2,(Math.random()-.5)*.22);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
 function startMatch(){score=[0,0];rounds=0;aiMemory.proShotZones=[];aiMemory.proReturnZones=[];aiMemory.proShotTypes=[];aiMemory.pendingAction=-1;updateScore();playing=true;paused=false;$('#menu').classList.add('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden');resetBall();toast('AUTONOMOUS MATCH START')}
 function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden')}
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
@@ -88,7 +88,7 @@ function predictIntercept(side){
   if(y-ballR<=tableTop&&vy<0&&Math.abs(x)<5.58){y=tableTop+ballR;vy=-vy*.94;vz*=.985}
   if((side<0&&ox>plane&&x<=plane)||(side>0&&ox<plane&&x>=plane)){
    const t=THREE.MathUtils.clamp((plane-ox)/(x-ox),0,1);
-   return{y:oy+(y-oy)*t,z:reflectZ(oz+(z-oz)*t)};
+   return{y:oy+(y-oy)*t,z:oz+(z-oz)*t};
   }
  }
  return{y:1.55,z:0};
@@ -135,7 +135,10 @@ function chooseShot(side){
    aiMemory.pendingAction=action;aiMemory.pendingState=state;
    aiMemory.proReturnZones.push(opponentZ);if(aiMemory.proReturnZones.length>30)aiMemory.proReturnZones.shift();
  }
- const flight=Math.max(.25,(Math.abs(side*paddleX)+Math.abs(side*paddleX))/pace);
+ const flight=Math.max(.25,(2*paddleContactPlane(1))/pace);
+ // Solve the vertical launch speed so the ball reaches the opponent's racket
+ // at a playable height instead of bouncing on the table just before contact.
+ lift=THREE.MathUtils.clamp((1.52-ball.position.y+4.905*flight*flight)/flight,3.5,6.4);
  sideSpin=THREE.MathUtils.clamp((targetZ-ball.position.z)*.22,-1.0,1.0);
  return{type,pace,vz:THREE.MathUtils.clamp((targetZ-ball.position.z)/flight,-6.8,6.8),lift,spin,sideSpin,targetZ,action,state}
 }
@@ -189,7 +192,7 @@ function burst(pos,color,small=false){if(particles.length>100)return;const m=new
 function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.userData.life-=dt;p.position.addScaledVector(p.userData.vel,dt);p.material.opacity=Math.max(0,p.userData.life*2);if(p.userData.life<=0){scene.remove(p);p.geometry.dispose();p.material.dispose();particles.splice(i,1)}}}
 function tone(freq,dur,vol=.035){if(!soundOn)return;try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}catch{}}
 let toastTimer;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),1250)}
-function animatePlayers(t){for(let i=0;i<2;i++){const p=players[i],z=paddles[i].position.z;p.root.position.z=THREE.MathUtils.damp(p.root.position.z,z*.55,5,.016);p.root.rotation.y=(i===0?-.12:.12)+Math.sin(t*2+i)*.025;p.arm.rotation.x=THREE.MathUtils.damp(p.arm.rotation.x,ball.position.x*(i===0?-.06:.06),5,.016);p.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*3+j*Math.PI)*.07)}}
+function animatePlayers(t){for(let i=0;i<2;i++){const p=players[i],z=paddles[i].position.z;p.root.position.z=THREE.MathUtils.damp(p.root.position.z,z*.55,5,.016);p.root.position.y=THREE.MathUtils.damp(p.root.position.y,THREE.MathUtils.clamp((paddles[i].position.y-1.55)*.45,-.12,.42),6,.016);p.root.rotation.y=(i===0?-.12:.12)+Math.sin(t*2+i)*.025;p.arm.rotation.x=THREE.MathUtils.damp(p.arm.rotation.x,ball.position.x*(i===0?-.06:.06),5,.016);p.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*3+j*Math.PI)*.07)}}
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))}
 function loop(){requestAnimationFrame(loop);const rawDt=Math.min(clock.getDelta(),.05);if(playing&&!paused){simAccumulator+=rawDt*gameSpeed;let steps=0;while(simAccumulator>=FIXED_DT&&steps<180){computerProMove(FIXED_DT);learningAiMove(FIXED_DT);updateBall(FIXED_DT);simTime+=FIXED_DT;animatePlayers(simTime);updateParticles(FIXED_DT);simAccumulator-=FIXED_DT;steps++}}else simAccumulator=0;renderer.render(scene,camera)}
 init();
