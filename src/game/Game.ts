@@ -71,7 +71,7 @@ export class Game {
 
   private playerPos = new THREE.Vector3(0, TABLE_TOP_Y + 2, PLAYER_Z);
   private aiPos = new THREE.Vector3(0, TABLE_TOP_Y + 2, AI_Z);
-  private simulationSpeed = 1;
+  private simulationSpeed = 30;
   private accumulator = 0;
   private qTable: number[][] = Array.from({ length: 6 }, () => Array(5).fill(0));
   private epsilon = 0.28;
@@ -418,7 +418,7 @@ export class Game {
     this.state = "playing";
     this.message = "";
     // Singles service: own half first, receiver half second. Diagonal service is doubles-only.
-    const vyServe = 9.2 + Math.random() * 0.5;
+    const vyServe = 8.0 + Math.random() * 0.5;
     const vzServe = 13.4 + Math.random() * 0.5;
     const vxServe = THREE.MathUtils.randFloatSpread(1.4);
     if (this.servingSide === "player") {
@@ -445,7 +445,7 @@ export class Game {
   private awardPoint(to: Side, faultReason?: string) {
     this.updateTrainingReward(to);
     if (to === "player") this.playerScore++; else this.aiScore++;
-    if (this.playerScore >= WIN_SCORE || this.aiScore >= WIN_SCORE) {
+    if ((this.playerScore >= WIN_SCORE || this.aiScore >= WIN_SCORE) && Math.abs(this.playerScore - this.aiScore) >= 2) {
       this.winner = this.playerScore > this.aiScore ? "player" : "ai";
       this.state = "gameOver";
       this.message = this.winner === "player" ? "COMPUTER PRO WINS" : "LEARNING AI WINS";
