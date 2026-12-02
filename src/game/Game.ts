@@ -48,7 +48,12 @@ export interface ScoreSnapshot {
   speed: number;
   trainingGames: number;
   learnerWins: number;
-  epsilon: number
+  epsilon: number;
+  matchesPlayed: number;
+  pointsPlayed: number;
+  playerHits: number;
+  aiHits: number;
+  paused: boolean;
 }
 
 type Side = "player" | "ai";
@@ -77,6 +82,11 @@ export class Game {
   private epsilon = 0.28;
   private trainingGames = 0;
   private learnerWins = 0;
+  private matchesPlayed = 0;
+  private pointsPlayed = 0;
+  private playerHits = 0;
+  private aiHits = 0;
+  private paused = false;
   private pendingState = -1;
   private pendingAction = -1;
   private servicePoints = 0;
@@ -165,6 +175,7 @@ export class Game {
   restart = () => {
     this.playerScore = 0;
     this.aiScore = 0;
+    this.paused = false;
     this.winner = null;
     this.lastHitter = null;
     this.bounceQueue = [];
@@ -176,6 +187,8 @@ export class Game {
     this.resetForServe("player");
     this.notify();
   };
+
+  togglePause = () => { this.paused = !this.paused; this.notify(); };
 
   toggleMute = () => {
     this.sound.setMuted(!this.sound.isMuted());
@@ -189,6 +202,7 @@ export class Game {
 
   resetBrain = () => {
     this.qTable = Array.from({ length: 6 }, () => Array(5).fill(0));
+    this.matchesPlayed = 0; this.pointsPlayed = 0; this.playerHits = 0; this.aiHits = 0;
     this.epsilon = 0.28; this.trainingGames = 0; this.learnerWins = 0;
     this.pendingState = -1; this.pendingAction = -1;
     try { localStorage.removeItem(BRAIN_KEY); } catch { /* unavailable */ }
@@ -444,9 +458,11 @@ export class Game {
 
   private awardPoint(to: Side, faultReason?: string) {
     this.updateTrainingReward(to);
+    this.pointsPlayed++;
     if (to === "player") this.playerScore++; else this.aiScore++;
     if ((this.playerScore >= WIN_SCORE || this.aiScore >= WIN_SCORE) && Math.abs(this.playerScore - this.aiScore) >= 2) {
       this.winner = this.playerScore > this.aiScore ? "player" : "ai";
+      this.matchesPlayed++;
       this.state = "gameOver";
       this.message = this.winner === "player" ? "COMPUTER PRO WINS" : "LEARNING AI WINS";
       this.sound.win(this.winner === "ai"); this.notify(); return;
@@ -463,6 +479,7 @@ export class Game {
   private loop = () => {
     this.rafId = requestAnimationFrame(this.loop);
     const frameDt = Math.min(this.clock.getDelta(), 0.05);
+    if (this.paused) { this.renderer.render(this.scene, this.camera); return; }
     this.accumulator += frameDt * this.simulationSpeed;
     let steps = 0;
     while (this.accumulator >= FIXED_DT && steps < 180) { this.update(FIXED_DT); this.accumulator -= FIXED_DT; steps++; }
@@ -639,6 +656,7 @@ export class Game {
       return true;
     }
 
+    if (side === "player") this.playerHits++; else this.aiHits++;
     this.ballPos.z = paddle.z + (side === "player" ? -BALL_R : BALL_R);
     const baseReturn = side === "player" ? -1 : 1;
     const fwdSpeed = Math.max(Math.abs(this.ballVel.z) * PADDLE_RESTITUTION, 22);
@@ -745,6 +763,11 @@ export class Game {
       trainingGames: this.trainingGames,
       learnerWins: this.learnerWins,
       epsilon: this.epsilon,
+      matchesPlayed: this.matchesPlayed,
+      pointsPlayed: this.pointsPlayed,
+      playerHits: this.playerHits,
+      aiHits: this.aiHits,
+      paused: this.paused,
     });
   }
 }
