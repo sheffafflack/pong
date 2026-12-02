@@ -681,7 +681,7 @@ export class Game {
     if (side === "player") {
       this.playerHits++;
       // A successful return by the expert is negative feedback for the learner's previous shot.
-      this.applyLearnerFeedback(-0.25, false);
+      this.applyLearnerFeedback(-0.25, true);
     } else this.aiHits++;
     this.ballPos.z = paddle.z + (side === "player" ? -BALL_R : BALL_R);
     const baseReturn = side === "player" ? -1 : 1;
