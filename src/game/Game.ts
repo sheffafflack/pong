@@ -102,6 +102,7 @@ export class Game {
   private movementAction = -1;
   private movementDistance = 0;
   private movementDecisionTimer = 0;
+  private updatesSinceSave = 0;
   private servicePoints = 0;
 
   private state: GameState = "idle";
@@ -228,7 +229,7 @@ export class Game {
     this.movementQ = Array.from({ length: 15 }, () => Array(9).fill(0));
     this.matchesPlayed = 0; this.pointsPlayed = 0; this.playerHits = 0; this.aiHits = 0;
     this.learnerRewards = 0; this.learnerPunishments = 0; this.lastReward = 0;
-    this.epsilon = 1.0; this.trainingGames = 0; this.learnerWins = 0;
+    this.epsilon = 1.0; this.trainingGames = 0; this.learnerWins = 0; this.updatesSinceSave = 0;
     this.pendingState = -1; this.pendingAction = -1;
     this.movementState = -1; this.movementAction = -1; this.movementDecisionTimer = 0;
     try { localStorage.removeItem(BRAIN_KEY); } catch { /* unavailable */ }
@@ -820,7 +821,8 @@ export class Game {
     else if (reward < 0) this.learnerPunishments++;
     this.trainingGames++;
     this.epsilon = Math.max(0.08, this.epsilon * 0.99995);
-    this.saveBrain();
+    this.updatesSinceSave++;
+    if (terminal || this.updatesSinceSave >= 25) { this.saveBrain(); this.updatesSinceSave = 0; }
     if (terminal) {
       this.movementState = -1;
       this.movementAction = -1;
