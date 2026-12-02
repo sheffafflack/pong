@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Game, type ScoreSnapshot } from "../game/Game";
-const initial: ScoreSnapshot = { player:0, ai:0, state:"serving", message:"Starting autonomous match…", winner:null, muted:false, speed:1, trainingGames:0, learnerWins:0, epsilon:0.28 };
+const initial: ScoreSnapshot = { player:0, ai:0, state:"serving", message:"Starting autonomous match…", winner:null, muted:false, speed:30, trainingGames:0, learnerWins:0, epsilon:0.28 };
 export default function GameCanvas() {
   const containerRef=useRef<HTMLDivElement|null>(null);
   const gameRef=useRef<Game|null>(null);
