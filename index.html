@@ -65,8 +65,11 @@ function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidd
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
 function onKey(e){if(e.code==='Escape'&&playing)togglePause()}
 function reflectZ(z){while(z>2.1||z< -2.1){if(z>2.1)z=4.2-z;else z=-4.2-z}return z}
-const paddleContactOffset=.12,paddleFaceRadius=.42;
-function paddleContactPlane(side){return side*(paddleX+paddleContactOffset)}
+const paddleFaceRadius=.42;
+// The ball approaches each racket from the table-facing (inner) side.
+// Face center is at side*(paddleX-.04); its inner surface is another .045 inward,
+// and the ball center stops one ball radius (.115) before that surface.
+function paddleContactPlane(side){return side*(paddleX-.20)}
 function predictIntercept(side){const vx=ballVel.x;if(side*vx<=0)return paddles[side<0?0:1].position.z;const t=Math.max(0,(paddleContactPlane(side)-ball.position.x)/vx);return reflectZ(ball.position.z+ballVel.z*t)}
 function computerProMove(dt){const target=predictIntercept(-1),ready=ballVel.x<0?target:ball.position.z*.25;paddles[0].position.z=THREE.MathUtils.damp(paddles[0].position.z,THREE.MathUtils.clamp(ready,-2.05,2.05),18,dt)}
 function learningAiMove(dt){const target=predictIntercept(1);paddles[1].position.z=THREE.MathUtils.damp(paddles[1].position.z,THREE.MathUtils.clamp(target,-2.05,2.05),13.5,dt)}
