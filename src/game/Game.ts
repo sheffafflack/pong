@@ -32,7 +32,7 @@ const PADDLE_RESTITUTION = 0.97;
 const WIN_SCORE = 11;
 const PRO_BASE_SPEED = 34;
 const LEARNER_BASE_SPEED = 29;
-const BRAIN_KEY = "pong-selfplay-qbrain-v1";
+const BRAIN_KEY = "pong-punishment-qbrain-v2";
 const FIXED_DT = 1 / 120;
 const AIM_LANES = [-6, -3, 0, 3, 6];
 
@@ -230,6 +230,8 @@ export class Game {
 
   private loadBrain() {
     try {
+      // Deliberately discard the previous learner policy: this release starts a fresh punishment-based brain.
+      localStorage.removeItem("pong-selfplay-qbrain-v1");
       const raw = localStorage.getItem(BRAIN_KEY); if (!raw) return;
       const saved = JSON.parse(raw) as { q?: number[][]; epsilon?: number; games?: number; wins?: number; rewards?: number; punishments?: number };
       if (Array.isArray(saved.q) && saved.q.length === 6 && saved.q.every(row => Array.isArray(row) && row.length === 5)) this.qTable = saved.q.map(row => row.map(v => Number.isFinite(v) ? v : 0));
