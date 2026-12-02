@@ -72,9 +72,38 @@ const paddleFaceRadius=.42;
 // Face center is at side*(paddleX-.04); its inner surface is another .045 inward,
 // and the ball center stops one ball radius (.115) before that surface.
 function paddleContactPlane(side){return side*(paddleX-.20)}
-function predictIntercept(side){const vx=ballVel.x;if(side*vx<=0)return paddles[side<0?0:1].position.z;const t=Math.max(0,(paddleContactPlane(side)-ball.position.x)/vx);return reflectZ(ball.position.z+ballVel.z*t)}
-function computerProMove(dt){const target=predictIntercept(-1),ready=ballVel.x<0?target:ball.position.z*.25;paddles[0].position.z=THREE.MathUtils.damp(paddles[0].position.z,THREE.MathUtils.clamp(ready,-2.05,2.05),18,dt)}
-function learningAiMove(dt){const target=predictIntercept(1);paddles[1].position.z=THREE.MathUtils.damp(paddles[1].position.z,THREE.MathUtils.clamp(target,-2.05,2.05),13.5,dt)}
+// Predict the ball's real 3D intercept by simulating gravity, spin,
+// table bounce and side-wall reflection before it reaches the racket.
+function predictIntercept(side){
+ const vx=ballVel.x;if(side*vx<=0)return{y:1.55,z:0};
+ let x=ball.position.x,y=ball.position.y,z=ball.position.z;
+ let vy=ballVel.y,vz=ballVel.z,spin=ballSpin,sideSpin=ballSideSpin;
+ const plane=paddleContactPlane(side),step=1/240;
+ for(let n=0;n<960;n++){
+  const ox=x,oy=y,oz=z;
+  vy+=spin*step;vz+=sideSpin*step;
+  spin*=Math.exp(-1.25*step);sideSpin*=Math.exp(-1.8*step);
+  vy-=9.81*step;x+=vx*step;y+=vy*step;z+=vz*step;
+  if(Math.abs(z)>2.66){z=Math.sign(z)*2.66;vz*=-.88}
+  if(y-ballR<=tableTop&&vy<0&&Math.abs(x)<5.58){y=tableTop+ballR;vy=-vy*.94;vz*=.985}
+  if((side<0&&ox>plane&&x<=plane)||(side>0&&ox<plane&&x>=plane)){
+   const t=THREE.MathUtils.clamp((plane-ox)/(x-ox),0,1);
+   return{y:oy+(y-oy)*t,z:reflectZ(oz+(z-oz)*t)};
+  }
+ }
+ return{y:1.55,z:0};
+}
+function moveExpertPaddle(index,side,dt,speed){
+ const paddle=paddles[index],incoming=side*ballVel.x>0;
+ const target=incoming?predictIntercept(side):{y:1.55,z:0};
+ const ty=THREE.MathUtils.clamp(target.y,1.28,2.48),tz=THREE.MathUtils.clamp(target.z,-2.05,2.05);
+ let dy=ty-paddle.position.y,dz=tz-paddle.position.z;
+ const distance=Math.hypot(dy,dz),step=speed*dt;
+ if(distance>step&&distance>1e-6){dy=dy/distance*step;dz=dz/distance*step}
+ paddle.position.y+=dy;paddle.position.z+=dz;
+}
+function computerProMove(dt){moveExpertPaddle(0,-1,dt,17.5)}
+function learningAiMove(dt){moveExpertPaddle(1,1,dt,16.5)}
 function chooseShot(side){
  let type,pace,lift,spin=0,targetZ,sideSpin=0,action=-1,state=1;
  if(side<0){
@@ -137,7 +166,7 @@ function updateBall(dt){
    if(t>=0&&t<=1&&toward&&eligible){
      const impactY=old.y+(ball.position.y-old.y)*t;
      const impactZ=old.z+(ball.position.z-old.z)*t;
-     const dz=impactZ-paddle.position.z,dy=impactY-1.55;
+     const dz=impactZ-paddle.position.z,dy=impactY-paddle.position.y;
      // Circular paddle face plus the ball radius.
      if(dy*dy+dz*dz<=(paddleFaceRadius+ballR)*(paddleFaceRadius+ballR)){
        ball.position.set(plane,impactY,impactZ);
