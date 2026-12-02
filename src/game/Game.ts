@@ -53,6 +53,10 @@ export interface ScoreSnapshot {
   pointsPlayed: number;
   playerHits: number;
   aiHits: number;
+  learnerRewards: number;
+  learnerPunishments: number;
+  lastReward: number;
+  averageQ: number;
   paused: boolean;
 }
 
@@ -86,6 +90,10 @@ export class Game {
   private pointsPlayed = 0;
   private playerHits = 0;
   private aiHits = 0;
+  private learnerRewards = 0;
+  private learnerPunishments = 0;
+  private lastReward = 0;
+  private uiAccumulator = 0;
   private paused = false;
   private pendingState = -1;
   private pendingAction = -1;
@@ -213,6 +221,7 @@ export class Game {
   resetBrain = () => {
     this.qTable = Array.from({ length: 6 }, () => Array(5).fill(0));
     this.matchesPlayed = 0; this.pointsPlayed = 0; this.playerHits = 0; this.aiHits = 0;
+    this.learnerRewards = 0; this.learnerPunishments = 0; this.lastReward = 0;
     this.epsilon = 0.28; this.trainingGames = 0; this.learnerWins = 0;
     this.pendingState = -1; this.pendingAction = -1;
     try { localStorage.removeItem(BRAIN_KEY); } catch { /* unavailable */ }
@@ -222,15 +231,16 @@ export class Game {
   private loadBrain() {
     try {
       const raw = localStorage.getItem(BRAIN_KEY); if (!raw) return;
-      const saved = JSON.parse(raw) as { q?: number[][]; epsilon?: number; games?: number; wins?: number };
+      const saved = JSON.parse(raw) as { q?: number[][]; epsilon?: number; games?: number; wins?: number; rewards?: number; punishments?: number };
       if (Array.isArray(saved.q) && saved.q.length === 6 && saved.q.every(row => Array.isArray(row) && row.length === 5)) this.qTable = saved.q.map(row => row.map(v => Number.isFinite(v) ? v : 0));
       if (Number.isFinite(saved.epsilon)) this.epsilon = THREE.MathUtils.clamp(saved.epsilon!, 0.03, 0.4);
       this.trainingGames = Number(saved.games) || 0; this.learnerWins = Number(saved.wins) || 0;
+      this.learnerRewards = Number(saved.rewards) || 0; this.learnerPunishments = Number(saved.punishments) || 0;
     } catch { /* clean brain */ }
   }
 
   private saveBrain() {
-    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, epsilon: this.epsilon, games: this.trainingGames, wins: this.learnerWins })); } catch { /* unavailable */ }
+    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, epsilon: this.epsilon, games: this.trainingGames, wins: this.learnerWins, rewards: this.learnerRewards, punishments: this.learnerPunishments })); } catch { /* unavailable */ }
   }
 
   // --- Build helpers ---
@@ -489,10 +499,12 @@ export class Game {
   private loop = () => {
     this.rafId = requestAnimationFrame(this.loop);
     const frameDt = Math.min(this.clock.getDelta(), 0.05);
-    if (this.paused) { this.renderer.render(this.scene, this.camera); return; }
+    if (this.paused) { this.uiAccumulator += frameDt; if (this.uiAccumulator >= 0.12) { this.uiAccumulator = 0; this.notify(); } this.renderer.render(this.scene, this.camera); return; }
     this.accumulator += frameDt * this.simulationSpeed;
     let steps = 0;
     while (this.accumulator >= FIXED_DT && steps < 180) { this.update(FIXED_DT); this.accumulator -= FIXED_DT; steps++; }
+    this.uiAccumulator += frameDt;
+    if (this.uiAccumulator >= 0.12) { this.uiAccumulator = 0; this.notify(); }
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -666,7 +678,11 @@ export class Game {
       return true;
     }
 
-    if (side === "player") this.playerHits++; else this.aiHits++;
+    if (side === "player") {
+      this.playerHits++;
+      // A successful return by the expert is negative feedback for the learner's previous shot.
+      this.applyLearnerFeedback(-0.25, false);
+    } else this.aiHits++;
     this.ballPos.z = paddle.z + (side === "player" ? -BALL_R : BALL_R);
     const baseReturn = side === "player" ? -1 : 1;
     const fwdSpeed = Math.max(Math.abs(this.ballVel.z) * PADDLE_RESTITUTION, 22);
@@ -752,13 +768,22 @@ export class Game {
     this.pendingState = state; this.pendingAction = action; return action;
   }
 
-  private updateTrainingReward(to: Side) {
+  private applyLearnerFeedback(reward: number, terminal: boolean) {
     if (this.pendingState < 0 || this.pendingAction < 0) return;
-    const row = this.qTable[this.pendingState], old = row[this.pendingAction], reward = to === "ai" ? 1 : -1;
+    const row = this.qTable[this.pendingState], old = row[this.pendingAction];
     row[this.pendingAction] = old + 0.2 * (reward - old);
-    this.pendingState = -1; this.pendingAction = -1;
-    this.epsilon = Math.max(0.035, this.epsilon * 0.999);
-    this.trainingGames++; if (to === "ai") this.learnerWins++; this.saveBrain();
+    this.lastReward = reward;
+    if (reward > 0) this.learnerRewards++; else this.learnerPunishments++;
+    this.trainingGames++;
+    if (terminal) { this.pendingState = -1; this.pendingAction = -1; }
+    this.epsilon = Math.max(0.035, this.epsilon * 0.9995);
+    this.saveBrain();
+  }
+
+  private updateTrainingReward(to: Side) {
+    const reward = to === "ai" ? 1 : -1;
+    this.applyLearnerFeedback(reward, true);
+    if (to === "ai") this.learnerWins++;
   }
 
   private notify() {
@@ -777,6 +802,10 @@ export class Game {
       pointsPlayed: this.pointsPlayed,
       playerHits: this.playerHits,
       aiHits: this.aiHits,
+      learnerRewards: this.learnerRewards,
+      learnerPunishments: this.learnerPunishments,
+      lastReward: this.lastReward,
+      averageQ: this.qTable.flat().reduce((sum, value) => sum + value, 0) / 30,
       paused: this.paused,
     });
   }
