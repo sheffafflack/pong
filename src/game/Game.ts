@@ -147,7 +147,10 @@ export class Game {
     this.buildBall();
 
     this.loadBrain();
-    this.resetForServe("player");
+    this.state = "idle";
+    this.message = "READY";
+    this.ballPos.set(0, TABLE_TOP_Y + 3, 0);
+    this.syncBallMesh();
 
     window.addEventListener("resize", this.handleResize);
 
@@ -171,6 +174,13 @@ export class Game {
       }
     });
   }
+
+  start = () => {
+    if (this.state === "gameOver") { this.playerScore = 0; this.aiScore = 0; this.winner = null; }
+    this.paused = false;
+    this.servingSide = "player"; this.servicePoints = 0;
+    this.resetForServe("player"); this.notify();
+  };
 
   restart = () => {
     this.playerScore = 0;
