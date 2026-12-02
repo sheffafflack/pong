@@ -59,7 +59,7 @@ function makePlayer(side){
 }
 function createBall(){ball=new THREE.Mesh(new THREE.SphereGeometry(ballR,24,18),new THREE.MeshStandardMaterial({color:0xf5f7df,roughness:.28,emissive:0x34351d,emissiveIntensity:.22}));ball.castShadow=true;scene.add(ball)}
 function resetBall(){serveSide=(score[0]>=targetScore-1&&score[1]>=targetScore-1)?((score[0]+score[1])%2===0?-1:1):((Math.floor((score[0]+score[1])/2)%2===0)?-1:1);servePhase=0;bounceSide=0;lastHitter=serveSide;ball.position.set(serveSide*4.72,1.62,0);ballVel.set(0,0,0);ballSpin=0;ballSideSpin=0;serveWait=.55;$('#status').textContent=serveSide<0?'COMPUTER PRO SERVES':'LEARNING AI SERVES'}
-function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*4.7,5.2,(Math.random()-.5)*.45);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
+function launchServe(){if(serveWait<=0)return;serveWait=0;ballVel.set(-serveSide*3.8,5.2,(Math.random()-.5)*.35);lastHitter=serveSide;servePhase=0;bounceSide=0;ballSpin=-.35;ballSideSpin=(Math.random()-.5)*.25;$('#status').textContent='LEGAL SERVE — RALLY IN PLAY';tone(560,.07)}
 function startMatch(){score=[0,0];rounds=0;aiMemory.proShotZones=[];aiMemory.proReturnZones=[];aiMemory.proShotTypes=[];aiMemory.pendingAction=-1;updateScore();playing=true;paused=false;$('#menu').classList.add('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden');resetBall();toast('AUTONOMOUS MATCH START')}
 function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden')}
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
@@ -72,14 +72,14 @@ function chooseShot(side){
  let type,pace,lift,spin=0,targetZ,sideSpin=0,action=-1,state=1;
  if(side<0){
    const z=paddles[1].position.z,options=[
-    ['PRO TOPSPIN',10.8,4.3,-3.0,THREE.MathUtils.clamp(-z*1.25,-1.85,1.85)],
-    ['PRO SLICE',9.2,4.8,2.1,z>.25?-1.75:1.75],
-    ['PRO FLAT DRIVE',12.0,3.8,0,z>.1?-1.65:1.65],
-    ['PRO ANGLE',10.2,4.1,-1.7,z>.1?-1.9:1.9],
-    ['PRO LOB',7.4,5.5,-.7,THREE.MathUtils.clamp(-z*.7,-1.7,1.7)]
+    ['PRO TOPSPIN',8.8,4.1,-3.0,THREE.MathUtils.clamp(-z*1.25,-1.85,1.85)],
+    ['PRO SLICE',7.8,4.8,2.1,z>.25?-1.75:1.75],
+    ['PRO FLAT DRIVE',9.3,3.7,0,z>.1?-1.65:1.65],
+    ['PRO ANGLE',8.7,4.0,-1.7,z>.1?-1.9:1.9],
+    ['PRO LOB',6.9,4.8,-.7,THREE.MathUtils.clamp(-z*.7,-1.7,1.7)]
    ];
    [type,pace,lift,spin,targetZ]=options[rounds%options.length];
-   if(ball.position.y>1.9){type='PRO SMASH';pace=13.2;lift=3.4;spin=-1.2;targetZ=z>.1?-1.8:1.8}
+   if(ball.position.y>1.9){type='PRO SMASH';pace=10.2;lift=3.1;spin=-1.2;targetZ=z>.1?-1.8:1.8}
  }else{
    const opponentZ=paddles[0].position.z;
    state=opponentZ<-.55?0:opponentZ>.55?2:1;
@@ -88,12 +88,12 @@ function chooseShot(side){
    const best=values.map((v,i)=>({v,i})).filter(x=>x.v===max).map(x=>x.i);
    action=Math.random()<eps?Math.floor(Math.random()*6):best[Math.floor(Math.random()*best.length)];
    const shots=[
-    ['PUNISH OPEN SIDE',10.4,4.1,-2.4,THREE.MathUtils.clamp(-opponentZ*1.5,-1.9,1.9)],
-    ['DEEP LEFT CORNER',9.7,4.3,-2.0,-1.85],
-    ['DEEP RIGHT CORNER',9.7,4.3,-2.0,1.85],
-    ['FAST BODY SHOT',12.0,3.7,0,THREE.MathUtils.clamp(opponentZ*.35,-.35,.35)],
-    ['SHORT DROP',7.2,4.8,1.8,THREE.MathUtils.clamp(opponentZ*.25,-.45,.45)],
-    ['HEAVY TOPSPIN',10.0,4.4,-3.4,THREE.MathUtils.clamp(-opponentZ*.9+(Math.random()-.5)*.35,-1.8,1.8)]
+    ['PUNISH OPEN SIDE',8.8,4.1,-2.4,THREE.MathUtils.clamp(-opponentZ*1.5,-1.9,1.9)],
+    ['DEEP LEFT CORNER',8.7,4.1,-2.0,-1.85],
+    ['DEEP RIGHT CORNER',8.7,4.1,-2.0,1.85],
+    ['FAST BODY SHOT',9.4,3.7,0,THREE.MathUtils.clamp(opponentZ*.35,-.35,.35)],
+    ['SHORT DROP',6.8,4.8,1.8,THREE.MathUtils.clamp(opponentZ*.25,-.45,.45)],
+    ['HEAVY TOPSPIN',8.9,4.2,-3.4,THREE.MathUtils.clamp(-opponentZ*.9+(Math.random()-.5)*.35,-1.8,1.8)]
    ];
    [type,pace,lift,spin,targetZ]=shots[action];
    aiMemory.pendingAction=action;aiMemory.pendingState=state;
