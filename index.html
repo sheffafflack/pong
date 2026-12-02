@@ -12,7 +12,7 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $=s=>document.querySelector(s),mount=$('#game');
-let scene,camera,renderer,clock,ball,ballVel=new THREE.Vector3(),tableTop=1.22,playing=false,paused=false,mode='elite',targetScore=7,score=[0,0],serveWait=0,soundOn=true,audioCtx=null,paddles=[],players=[],keys={},mouseZ=0,shake=0,particles=[],rounds=0,aiMemory={history:[]};
+let scene,camera,renderer,clock,ball,ballVel=new THREE.Vector3(),tableTop=1.08,playing=false,paused=false,mode='elite',targetScore=7,score=[0,0],serveWait=0,soundOn=true,audioCtx=null,paddles=[],players=[],keys={},mouseZ=0,shake=0,particles=[],rounds=0,aiMemory={history:[]};
 const paddleX=5.28,ballR=.115;
 function mat(color,rough=.55,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function box(parent,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
