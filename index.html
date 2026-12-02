@@ -40,7 +40,7 @@ function buildArena(){
  box(scene,12.0,.35,6.95,mat(0x101c2d,.42,.3),0,.68,0);box(scene,11.2,.16,6.1,mat(0x087b91,.34,.12),0,1,0);
  const lm=mat(0xe9fbff,.5);box(scene,11.15,.012,.035,lm,0,1.087,3.03);box(scene,11.15,.012,.035,lm,0,1.087,-3.03);box(scene,11.15,.012,.012,lm,0,1.087,0);
  box(scene,.035,.012,6.1,lm,-5.56,1.087,0);box(scene,.035,.012,6.1,lm,5.56,1.087,0);
- const net=box(scene,.055,.22,6.25,mat(0x25364b,.8),0,1.19,0);net.material.transparent=true;net.material.opacity=.86;box(scene,.09,.035,6.35,mat(0xe5f2ff,.4),0,1.325,0);
+ const net=box(scene,.055,.22,6.72,mat(0x25364b,.8),0,1.19,0);net.material.transparent=true;net.material.opacity=.86;box(scene,.09,.035,6.82,mat(0xe5f2ff,.4),0,1.325,0);
  for(const x of [-4.8,4.8])for(const z of [-2.9,2.9])box(scene,.16,.85,.16,mat(0x34445b,.35,.65),x,.36,z);
  for(const x of [-1,1]){const bar=box(scene,.12,.08,7,mat(x<0?0x36dce9:0xff9a62,.3,.3),x*6.5,3.9,0);bar.material.emissive=new THREE.Color(x<0?0x0c5965:0x673014);bar.material.emissiveIntensity=1.2}
 }
@@ -68,7 +68,6 @@ function startMatch(){score=[0,0];matchGames=[0,0];initialServer=-1;targetScore=
 function showMenu(){playing=false;paused=false;$('#menu').classList.remove('hidden');$('#pauseMenu').classList.add('hidden');$('#endMenu').classList.add('hidden')}
 function togglePause(){if(playing)setPaused(!paused)}function setPaused(v){paused=v;$('#pauseMenu').classList.toggle('hidden',!v);$('#pauseBtn').textContent=v?'▶':'Ⅱ'}
 function onKey(e){if(e.code==='Escape'&&playing)togglePause()}
-function reflectZ(z){const wall=2.96;while(z>wall||z< -wall){if(z>wall)z=2*wall-z;else z=-2*wall-z}return z}
 const paddleFaceRadius=.42;
 // The ball approaches each racket from the table-facing (inner) side.
 // Face center is at side*(paddleX-.04); its inner surface is another .045 inward,
@@ -86,7 +85,6 @@ function predictIntercept(side){
   vy+=spin*step;vz+=sideSpin*step;
   spin*=Math.exp(-1.25*step);sideSpin*=Math.exp(-1.8*step);
   vy-=9.81*step;x+=vx*step;y+=vy*step;z+=vz*step;
-  if(Math.abs(z)>2.96){z=Math.sign(z)*2.96;vz*=-.88}
   if(y-ballR<=tableTop&&vy<0&&Math.abs(x)<5.58&&Math.abs(z)<=3.05){y=tableTop+ballR;vy=-vy*.94;vz*=.985}
   if((side<0&&ox>plane&&x<=plane)||(side>0&&ox<plane&&x>=plane)){
    const t=THREE.MathUtils.clamp((plane-ox)/(x-ox),0,1);
@@ -148,7 +146,6 @@ function updateBall(dt){
  if(serveWait>0){serveWait-=dt;serveTossElapsed+=dt;const t=THREE.MathUtils.clamp(serveTossElapsed/.8,0,1);ball.position.y=1.62+3.0*t*(1-t);if(serveWait<=0)launchServe();return}
  const old=ball.position.clone();
  ballVel.y+=ballSpin*dt;ballVel.z+=ballSideSpin*dt;ballSpin*=Math.exp(-1.25*dt);ballSideSpin*=Math.exp(-1.8*dt);ballVel.y-=9.81*dt;ball.position.addScaledVector(ballVel,dt);
- if(Math.abs(ball.position.z)>2.96){ball.position.z=Math.sign(ball.position.z)*2.96;ballVel.z*=-.88}
  if(ball.position.y-ballR<=tableTop&&ballVel.y<0&&Math.abs(ball.position.x)<5.58&&Math.abs(ball.position.z)<=3.05){
    ball.position.y=tableTop+ballR;ballVel.y=-ballVel.y*.94;ballVel.x*=.998;ballVel.z*=.985;
    const landed=ball.position.x<0?-1:1;
@@ -159,7 +156,7 @@ function updateBall(dt){
    bounceSide=landed;tone(190,.025,.025);
  }
  // Net collision: the ball must clear the top edge of the net.
- if(old.x*ball.position.x<=0&&old.x!==ball.position.x&&Math.abs(ball.position.x)<.16&&ball.position.y-ballR<NET_TOP){
+ if(old.x*ball.position.x<=0&&old.x!==ball.position.x&&Math.abs(ball.position.x)<.16&&Math.abs(ball.position.z)<3.36&&ball.position.y-ballR<NET_TOP){
    if(servePhase<2)serveNetTouched=true;
    ball.position.x=Math.sign(ball.position.x||-old.x)*.17;ballVel.x*=.88;ballVel.y=Math.max(ballVel.y,1.0);
  }
