@@ -1,30 +1,33 @@
-# RALLY — 3D Table Tennis
+# Rally Lab — Autonomous 3D Table Tennis
 
-A browser-based 3D table-tennis arcade game built with Three.js.
+A browser-based 3D table-tennis simulation based on [bvinothraj/ping-pong](https://github.com/bvinothraj/ping-pong) (MIT). This fork retains the original MIT license and attribution.
+
+## Fork changes
+
+- Autonomous **Computer Pro vs Learning AI** self-play; no human mouse control is required.
+- Both paddles use forward trajectory simulation with gravity, table bounce, and net response to predict legal interception in both X and Y.
+- Computer Pro uses a fast predictive controller and aims away from the learner.
+- Learning AI uses a persistent Q-learning action table, epsilon exploration, and reward/penalty feedback for five shot lanes.
+- The learned brain is saved in browser localStorage and survives refreshes.
+- Fixed-step physics at 120 Hz with a 1×–30× simulation-speed control.
+- Singles service uses the correct own-half-then-receiver-half sequence; diagonal service is not required in singles.
+- Automatic service rotation: every two points, then every point at deuce. First to 11, win by two.
 
 ## Run locally
-Open a terminal in the project folder and run:
 
-    py -3.12 -m http.server 8000
+Requires Node.js 18+.
 
-Then visit http://localhost:8000. ES modules need a local web server; do not open the HTML through file://.
+```bash
+npm install
+npm run dev
+```
 
-## Deploy on GitHub Pages
-1. Open repository Settings → Pages.
-2. Choose Deploy from a branch.
-3. Select main and /(root), then Save.
-4. Wait for the deployment to finish.
+Open the Vite URL. Production build: `npm run build` then `npm run preview`.
 
-## Modes
-- Elite CPU: fast reactions and accurate tracking.
-- Punishment AI: tracks repeated player positioning and adapts to predictable patterns.
-- AI Showdown: autonomous match mode.
-- Practice: a more forgiving opponent.
+## Training
 
-## Controls
-- Mouse or W/S / arrow keys: move your racket.
-- Space: serve.
-- Esc: pause.
-- Mobile: use the on-screen directional controls.
+Use the speed slider to accelerate self-play up to 30×. The learner explores five shot lanes (left, mid-left, center, mid-right, right) and updates Q-values from point outcomes. The learned brain is stored in localStorage. **Reset Learning Brain** clears it.
 
-Three.js and the display fonts load from CDNs, so an internet connection is required. No build step or package installation is needed.
+## Source and attribution
+
+Original base: [bvinothraj/ping-pong](https://github.com/bvinothraj/ping-pong), MIT License. This fork modifies the controllers, serve rules, scoring/service rotation, training loop, and interface. See [LICENSE](./LICENSE) for the full MIT terms.
