@@ -228,7 +228,7 @@ export class Game {
     this.movementQ = Array.from({ length: 15 }, () => Array(9).fill(0));
     this.matchesPlayed = 0; this.pointsPlayed = 0; this.playerHits = 0; this.aiHits = 0;
     this.learnerRewards = 0; this.learnerPunishments = 0; this.lastReward = 0;
-    this.epsilon = 0.28; this.trainingGames = 0; this.learnerWins = 0;
+    this.epsilon = 1.0; this.trainingGames = 0; this.learnerWins = 0;
     this.pendingState = -1; this.pendingAction = -1;
     this.movementState = -1; this.movementAction = -1; this.movementDecisionTimer = 0;
     try { localStorage.removeItem(BRAIN_KEY); } catch { /* unavailable */ }
@@ -239,6 +239,7 @@ export class Game {
     try {
       // Deliberately discard the previous learner policy: this release starts a fresh punishment-based brain.
       localStorage.removeItem("pong-selfplay-qbrain-v1");
+      localStorage.removeItem("pong-punishment-qbrain-v2");
       const raw = localStorage.getItem(BRAIN_KEY); if (!raw) return;
       const saved = JSON.parse(raw) as { q?: number[][]; movementQ?: number[][]; epsilon?: number; games?: number; wins?: number; rewards?: number; punishments?: number };
       if (Array.isArray(saved.q) && saved.q.length === 6 && saved.q.every(row => Array.isArray(row) && row.length === 5)) this.qTable = saved.q.map(row => row.map(v => Number.isFinite(v) ? v : 0));
@@ -250,7 +251,7 @@ export class Game {
   }
 
   private saveBrain() {
-    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, movementQ: this.movementQ, epsilon: this.epsilon, this.trainingGames, wins: this.learnerWins, rewards: this.learnerRewards, punishments: this.learnerPunishments })); } catch { /* unavailable */ }
+    try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ q: this.qTable, movementQ: this.movementQ, epsilon: this.epsilon, games: this.trainingGames, wins: this.learnerWins, rewards: this.learnerRewards, punishments: this.learnerPunishments })); } catch { /* unavailable */ }
   }
 
   // --- Build helpers ---
