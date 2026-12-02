@@ -488,6 +488,7 @@ export class Game {
   }
 
   private awardPoint(to: Side, faultReason?: string) {
+    this.finishLearnerMovement(to === "ai" ? 2.0 : -2.0);
     this.updateTrainingReward(to);
     this.pointsPlayed++;
     if (to === "player") this.playerScore++; else this.aiScore++;
